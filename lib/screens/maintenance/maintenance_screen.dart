@@ -1,4 +1,3 @@
-import 'dart:html' as html;
 import 'package:flutter/material.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
@@ -10,7 +9,8 @@ class MaintenanceScreen extends StatefulWidget {
   State<MaintenanceScreen> createState() => _MaintenanceScreenState();
 }
 
-class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTickerProviderStateMixin {
+class _MaintenanceScreenState extends State<MaintenanceScreen>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _animation;
 
@@ -21,9 +21,10 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
       duration: const Duration(seconds: 2),
       vsync: this,
     )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0.9, end: 1.1).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
+    _animation = Tween<double>(
+      begin: 0.9,
+      end: 1.1,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -51,7 +52,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
               ),
             ),
           ),
-          
+
           Center(
             child: Container(
               constraints: const BoxConstraints(maxWidth: 600),
@@ -62,7 +63,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
                   // Logo
                   _buildLogo(),
                   const SizedBox(height: 80),
-                  
+
                   // Pulse icon
                   ScaleTransition(
                     scale: _animation,
@@ -90,7 +91,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
                     ),
                   ),
                   const SizedBox(height: 60),
-                  
+
                   // Text Content
                   Text(
                     'SITE UNDER MAINTENANCE',
@@ -112,7 +113,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 60),
-                  
+
                   // Contact Card
                   Container(
                     width: double.infinity,
@@ -142,25 +143,35 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
                         const SizedBox(height: 32),
                         OutlinedButton.icon(
                           onPressed: () {
-                            html.window.location.reload();
+                            // Check maintenance status again
+                            Navigator.of(context).pushReplacementNamed('/');
                           },
                           icon: const Icon(Icons.refresh, size: 18),
                           label: const Text('CHECK AGAIN'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white,
-                            side: BorderSide(color: Colors.white.withOpacity(0.2)),
-                            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            side: BorderSide(
+                              color: Colors.white.withOpacity(0.2),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  
+
                   const SizedBox(height: 40),
                   Text(
                     '© 2024 FIXX EV Technologies. All rights reserved.',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textGrey.withOpacity(0.5)),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textGrey.withOpacity(0.5),
+                    ),
                   ),
                 ],
               ),
@@ -180,13 +191,21 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> with SingleTicker
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 50, height: 50,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
                 color: AppColors.accentRed,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Center(
-                child: Text('F', style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white)),
+                child: Text(
+                  'F',
+                  style: TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 15),

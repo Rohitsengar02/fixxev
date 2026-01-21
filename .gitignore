@@ -48,3 +48,32 @@ app.*.map.json
 # Node
 node_modules/
 backend/uploads/
+
+# Build artifacts
+**/build/
+**/bin/
+**/obj/
+**/out/
+
+# Large Files & Binaries
+*.zip
+*.rar
+*.7z
+*.mp4
+*.glb
+*.gltf
+*.exe
+*.apk
+*.dill
+*.bin
+
+# Secrets
+*.json
+!pubspec.yaml
+!package.json
+!composer.json
+!tsconfig.json
+!jsconfig.json
+!app.json
+!manifest.json
+!**/fonts/*.json

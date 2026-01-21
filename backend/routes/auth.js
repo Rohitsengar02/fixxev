@@ -22,12 +22,17 @@ router.post('/login', async (req, res) => {
     try {
         const admin = await Admin.findOne({ email: req.body.email });
         if (!admin || !(await admin.comparePassword(req.body.password))) {
-            return res.status(401).send({ error: 'Invalid login credentials' });
+            return res.status(401).send({ message: 'Invalid login credentials' });
         }
         const token = jwt.sign({ _id: admin._id.toString() }, process.env.JWT_SECRET || 'fixxev_secret');
-        res.send({ admin, token });
+        res.send({
+            token,
+            role: 'admin',
+            name: admin.name || 'Admin',
+            email: admin.email
+        });
     } catch (e) {
-        res.status(400).send(e);
+        res.status(400).send({ message: e.message });
     }
 });
 

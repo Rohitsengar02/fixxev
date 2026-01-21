@@ -1,7 +1,7 @@
-import 'package:flutter_web_plugins/flutter_web_plugins.dart';
+import 'url_strategy_stub.dart' if (dart.library.html) 'url_strategy_web.dart';
 
 /// Configures the URL strategy to remove the hash (#) from the URL.
-/// Usage: Call `usePathUrlStrategy()` in `main.dart` before `runApp()`.
+/// Usage: Call `configureUrlStrategy()` in `main.dart` before `runApp()`.
 void configureUrlStrategy() {
-  usePathUrlStrategy();
+  configureUrlStrategyImpl();
 }

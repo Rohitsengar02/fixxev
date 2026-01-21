@@ -176,4 +176,9 @@ class AppTextStyles {
     fontWeight: FontWeight.w400,
     color: AppColors.textLight,
   );
+
+  // Aliases for app screens
+  static TextStyle get h2 => heading2;
+  static TextStyle get h3 => heading3;
+  static TextStyle get h4 => cardTitle;
 }

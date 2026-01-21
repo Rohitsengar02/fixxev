@@ -48,6 +48,10 @@ app.use('/api/franchise-types', require('./routes/franchiseTypes'));
 app.use('/api/ckd-features', require('./routes/ckdFeatures'));
 app.use('/api/upload', require('./routes/upload'));
 app.use('/api/auth', require('./routes/auth'));
+app.use('/api/franchises', require('./routes/franchises'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/vehicles', require('./routes/vehicles'));
+app.use('/api/kyc', require('./routes/kyc'));
 
 // Seed Default Admin
 const Admin = require('./models/Admin');
@@ -58,16 +62,16 @@ const seedAdmin = async () => {
             admin = new Admin({
                 name: 'Admin',
                 email: 'admin@fixxev.com',
-                password: 'Fixxev@456'
+                password: 'admin123'
             });
             await admin.save();
             console.log('Default Admin seeded with new password');
         } else {
             // Force update to the requested password and ensure hashing
-            admin.password = 'Fixxev@456';
+            admin.password = 'admin123';
             admin.markModified('password');
             await admin.save();
-            console.log('Default Admin password updated to Fixxev@456 and hashed');
+            console.log('Default Admin password updated to admin123 and hashed');
         }
     } catch (e) {
         console.log('Error seeding admin:', e);

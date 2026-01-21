@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fixxev/core/router/app_router.dart';
-import 'package:fixxev/core/theme/app_theme.dart';
-import 'package:fixxev/core/config/url_strategy.dart'; // Import URL strategy
+import 'package:fixxev/core/config/url_strategy.dart';
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/theme_provider.dart';
+import 'package:fixxev/core/providers/auth_provider.dart';
 
-void main() {
-  // Configure URL strategy to verify removal of hash (#)
+void main() async {
+  // Configure URL strategy
   configureUrlStrategy();
-  
+
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Set system UI overlay style
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -24,6 +24,7 @@ void main() {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
       ],
       child: const FixxevApp(),
     ),
