@@ -19,6 +19,7 @@ router.post('/', async (req, res) => {
         category: req.body.category,
         description: req.body.description,
         image: req.body.image,
+        price: req.body.price || 0,
         status: req.body.status
     });
 

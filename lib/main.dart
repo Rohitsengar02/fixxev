@@ -6,11 +6,22 @@ import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/theme_provider.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
 
+import 'package:fixxev/core/services/notification_service.dart';
+import 'package:fixxev/core/services/socket_service.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:fixxev/core/services/firebase_messaging_service.dart';
+
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase (Requires google-services.json)
+  await Firebase.initializeApp();
+
+  // Initialize Notifications for Socket.IO (Optional if using FCM)
+  await NotificationService.initialize();
+
   // Configure URL strategy
   configureUrlStrategy();
-
-  WidgetsFlutterBinding.ensureInitialized();
 
   // Set system UI overlay style
   SystemChrome.setSystemUIOverlayStyle(
@@ -25,6 +36,8 @@ void main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => SocketService()),
+        Provider(create: (_) => FirebaseMessagingService()),
       ],
       child: const FixxevApp(),
     ),

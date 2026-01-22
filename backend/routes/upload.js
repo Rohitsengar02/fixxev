@@ -14,27 +14,27 @@ cloudinary.config({
     api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-let upload;
-
 // Determine storage engine
 const useCloudinary = process.env.CLOUDINARY_CLOUD_NAME &&
     process.env.CLOUDINARY_API_KEY &&
     process.env.CLOUDINARY_API_SECRET;
 
+let storage;
+
 if (useCloudinary) {
     console.log('Using Cloudinary Storage');
-    const storage = new CloudinaryStorage({
+    storage = new CloudinaryStorage({
         cloudinary: cloudinary,
         params: {
             folder: 'fixxev_uploads',
             allowed_formats: ['jpg', 'png', 'jpeg', 'webp', 'gif'],
+            resource_type: 'auto',
             public_id: (req, file) => {
-                const name = path.parse(file.originalname).name;
+                const name = path.parse(file.originalname).name.replace(/\s+/g, '-');
                 return `${Date.now()}-${name}`;
             },
         },
     });
-    upload = multer({ storage: storage });
 } else {
     console.log('Using Local Storage (Cloudinary credentials missing)');
     const uploadDir = path.join(__dirname, '../uploads');
@@ -42,7 +42,7 @@ if (useCloudinary) {
         fs.mkdirSync(uploadDir, { recursive: true });
     }
 
-    const storage = multer.diskStorage({
+    storage = multer.diskStorage({
         destination: (req, file, cb) => {
             cb(null, uploadDir);
         },
@@ -51,61 +51,65 @@ if (useCloudinary) {
             cb(null, uniqueSuffix + path.extname(file.originalname));
         }
     });
-
-    upload = multer({
-        storage: storage,
-        limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit
-        fileFilter: (req, file, cb) => {
-            const filetypes = /jpeg|jpg|png|webp|gif/;
-            const mimetype = filetypes.test(file.mimetype);
-            const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-
-            if (mimetype || extname) {
-                return cb(null, true);
-            }
-            cb(new Error("Only image files (jpeg, jpg, png, webp, gif) are allowed!"));
-        }
-    });
 }
+
+const upload = multer({
+    storage: storage,
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit is safer for Cloudinary free tier
+    fileFilter: (req, file, cb) => {
+        console.log('Filtering file:', {
+            originalname: file.originalname,
+            mimetype: file.mimetype
+        });
+
+        const filetypes = /jpeg|jpg|png|webp|gif|svg/;
+        const mimetype = filetypes.test(file.mimetype);
+        const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
+
+        // On some platforms/browsers, mimetype might be generic. 
+        // We'll allow it if either mimetype or extension matches, 
+        // or if it's application/octet-stream but has an image-like extension.
+        if (mimetype || extname) {
+            return cb(null, true);
+        }
+
+        cb(new Error(`File validation failed. Type: ${file.mimetype}, Name: ${file.originalname}. Only image files are allowed!`));
+    }
+});
 
 // Upload endpoint
 router.post('/', (req, res) => {
+    console.log('Upload request received');
+
     upload.single('image')(req, res, (err) => {
-        if (err instanceof multer.MulterError) {
-            console.error('Multer error:', err);
-            return res.status(400).json({ message: `Upload error: ${err.message}` });
-        } else if (err) {
-            console.error('Upload error:', err);
-            return res.status(400).json({ message: err.message });
+        if (err) {
+            console.error('Multer/Upload Error:', err);
+            return res.status(400).json({
+                message: err.message,
+                error: err
+            });
         }
 
         if (!req.file) {
-            console.error('No file in request');
-            return res.status(400).json({ message: 'No file uploaded' });
+            console.error('No file found in request. Check if the field name is "image"');
+            return res.status(400).json({ message: 'No file uploaded. Field name must be "image"' });
         }
 
         try {
             console.log('File uploaded successfully:', req.file.path || req.file.filename);
 
             // Cloudinary provides 'path' as the secure URL
-            // Local storage needs URL construction
-            let url;
-            if (useCloudinary) {
-                url = req.file.path;
-            } else {
-                const protocol = req.protocol;
-                const host = req.get('host');
-                url = `${protocol}://${host}/uploads/${req.file.filename}`;
-            }
+            let url = useCloudinary ? req.file.path : `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
 
             res.json({
                 url,
-                fileName: req.file.filename,
+                fileName: req.file.filename || req.file.originalname,
+                public_id: req.file.public_id || null,
                 message: 'Upload successful'
             });
         } catch (error) {
-            console.error('Route handler error:', error);
-            res.status(500).json({ message: 'Internal server error during URL construction' });
+            console.error('Post-upload handler error:', error);
+            res.status(500).json({ message: 'Error processing uploaded file' });
         }
     });
 });

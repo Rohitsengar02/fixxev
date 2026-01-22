@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/models/booking_model.dart';
+import 'package:intl/intl.dart';
 
 class BookingCard extends StatelessWidget {
   final Booking booking;
@@ -8,43 +9,27 @@ class BookingCard extends StatelessWidget {
 
   const BookingCard({super.key, required this.booking, required this.onTap});
 
-  Color _getStatusColor(BookingStatus status) {
+  Color _getStatusColor(String status) {
     switch (status) {
-      case BookingStatus.pending:
-        return Colors.orange; // Yellow/Orange
-      case BookingStatus.diagnosis:
-        return Colors.purple;
-      case BookingStatus.repair:
+      case 'pending':
+        return Colors.orange;
+      case 'confirmed':
+        return Colors.green;
+      case 'in-progress':
         return Colors.blue;
-      case BookingStatus.qc:
-        return Colors.teal;
-      case BookingStatus.completed:
+      case 'completed':
         return AppColors.primaryGreen;
-      case BookingStatus.cancelled:
+      case 'cancelled':
         return Colors.red;
-    }
-  }
-
-  String _getStatusDetails(BookingStatus status) {
-    switch (status) {
-      case BookingStatus.pending:
-        return 'Pending Approval';
-      case BookingStatus.diagnosis:
-        return 'In Diagnosis';
-      case BookingStatus.repair:
-        return 'Repairing';
-      case BookingStatus.qc:
-        return 'Quality Check';
-      case BookingStatus.completed:
-        return 'Ready / Delivered';
-      case BookingStatus.cancelled:
-        return 'Cancelled';
+      default:
+        return Colors.grey;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final statusColor = _getStatusColor(booking.status);
+    final date = DateTime.parse(booking.appointmentDate);
 
     return GestureDetector(
       onTap: onTap,
@@ -53,7 +38,7 @@ class BookingCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.inputBorder),
+          border: Border.all(color: Colors.grey[200]!),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.04),
@@ -64,24 +49,30 @@ class BookingCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            // Top Section
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
                   Container(
-                    height: 40,
-                    width: 40,
-                    alignment: Alignment.center,
+                    height: 48,
+                    width: 48,
                     decoration: BoxDecoration(
                       color: AppColors.primaryBlack,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(12),
+                      image: booking.firstServiceImage != null
+                          ? DecorationImage(
+                              image: NetworkImage(booking.firstServiceImage!),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                     ),
-                    child: Icon(
-                      Icons.electric_car,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                    child: booking.firstServiceImage == null
+                        ? const Icon(
+                            Icons.electric_car,
+                            color: Colors.white,
+                            size: 28,
+                          )
+                        : null,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -89,15 +80,14 @@ class BookingCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          booking.customerName,
+                          booking.bookingId,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
                         ),
-                        const SizedBox(height: 4),
                         Text(
-                          booking.vehicleModel,
+                          booking.customerName,
                           style: TextStyle(
                             color: Colors.grey[600],
                             fontSize: 12,
@@ -106,83 +96,45 @@ class BookingCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (booking.isWarranty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.blue.withOpacity(0.3)),
-                      ),
-                      child: const Text(
-                        'WARRANTY',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
-                        ),
-                      ),
-                    ),
+                  CircleAvatar(
+                    radius: 20,
+                    backgroundColor: Colors.grey[200],
+                    backgroundImage: booking.customerImage != null
+                        ? NetworkImage(booking.customerImage!)
+                        : null,
+                    child: booking.customerImage == null
+                        ? const Icon(Icons.person, size: 24, color: Colors.grey)
+                        : null,
+                  ),
                 ],
               ),
             ),
-            Divider(height: 1, color: Colors.grey[200]),
-
-            // Middle Info
+            const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoRow(
-                        Icons.build_circle_outlined,
-                        booking.issueType,
-                      ),
-                      const SizedBox(height: 8),
-                      _buildInfoRow(
-                        Icons.person_outline,
-                        booking.technicianName.isEmpty
-                            ? 'Unassigned'
-                            : booking.technicianName,
-                        color: booking.technicianName.isEmpty
-                            ? Colors.red
-                            : null,
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildInfoRow(
+                          Icons.build_circle_outlined,
+                          booking.services,
+                        ),
+                      ],
+                    ),
                   ),
-
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          _getStatusDetails(booking.status),
-                          style: TextStyle(
-                            color: statusColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
+                      _buildStatusChip(booking.status, statusColor),
+                      const SizedBox(height: 4),
                       Text(
-                        'ETA: ${booking.eta}',
+                        DateFormat('MMM dd, hh:mm a').format(date),
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 10,
                           color: Colors.grey,
                         ),
                       ),
@@ -191,82 +143,44 @@ class BookingCard extends StatelessWidget {
                 ],
               ),
             ),
-
-            Divider(height: 1, color: Colors.grey[200]),
-
-            // Bottom Actions
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildActionButton(
-                    'Details',
-                    Icons.visibility_outlined,
-                    onTap,
-                  ),
-                  Container(height: 20, width: 1, color: Colors.grey[300]),
-                  _buildActionButton('Update', Icons.edit_outlined, () {}),
-                  if (booking.technicianName.isEmpty) ...[
-                    Container(height: 20, width: 1, color: Colors.grey[300]),
-                    _buildActionButton(
-                      'Assign',
-                      Icons.person_add_alt,
-                      () {},
-                      color: AppColors.primaryGreen,
-                    ),
-                  ],
-                ],
-              ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildInfoRow(IconData icon, String text, {Color? color}) {
+  Widget _buildStatusChip(String status, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        status.toUpperCase(),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.bold,
+          fontSize: 9,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: Colors.grey),
-        const SizedBox(width: 8),
-        Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            color: color ?? AppColors.primaryBlack,
-            fontWeight: FontWeight.w500,
+        Icon(icon, size: 14, color: Colors.grey),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Colors.black87),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildActionButton(
-    String label,
-    IconData icon,
-    VoidCallback onTap, {
-    Color? color,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 16, color: color ?? Colors.grey[700]),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color ?? Colors.grey[700],
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

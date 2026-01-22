@@ -1,12 +1,16 @@
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class GoogleAuthService {
   late final GoogleSignIn _googleSignIn;
 
   GoogleAuthService() {
     _googleSignIn = GoogleSignIn(
-      clientId: dotenv.env['GOOGLE_CLIENT_ID_WEB'],
+      clientId: kIsWeb || Platform.isIOS
+          ? dotenv.env['GOOGLE_CLIENT_ID_WEB']
+          : null,
       scopes: ['email', 'profile'],
     );
   }

@@ -1,10 +1,13 @@
+import 'package:franchise_app/core/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/core/app_text_styles.dart';
 import 'package:franchise_app/models/booking_model.dart';
-import 'package:franchise_app/screens/bookings/widgets/booking_card.dart';
 import 'package:franchise_app/widgets/common/dark_stat_card.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:franchise_app/screens/bookings/widgets/booking_card.dart';
 
 class BookingsScreen extends StatefulWidget {
   @override
@@ -14,43 +17,37 @@ class BookingsScreen extends StatefulWidget {
 class _BookingsScreenState extends State<BookingsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
-
-  // Mock Data
-  final List<Booking> _bookings = [
-    Booking(
-      id: 'BK-1029',
-      customerName: 'Rahul Verma',
-      vehicleModel: 'Tata Nexon EV',
-      issueType: 'Battery Health Check',
-      status: BookingStatus.diagnosis,
-      technicianName: 'Amit Kumar',
-      eta: '2 hrs left',
-      isWarranty: true,
-    ),
-    Booking(
-      id: 'BK-1030',
-      customerName: 'Priya Sharma',
-      vehicleModel: 'MG ZS EV',
-      issueType: 'Software Update',
-      status: BookingStatus.pending,
-      technicianName: '',
-      eta: 'Waiting Approval',
-    ),
-    Booking(
-      id: 'BK-1031',
-      customerName: 'Vikram Singh',
-      vehicleModel: 'Hyundai Kona',
-      issueType: 'Charging Port Repair',
-      status: BookingStatus.repair,
-      technicianName: 'Suresh',
-      eta: 'tomorrow, 10 AM',
-    ),
-  ];
+  final Dio _dio = Dio(BaseOptions(baseUrl: ApiService().baseUrl));
+  List<Booking> _bookings = [];
+  double _totalRevenue = 0.0;
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+    _loadBookings();
+  }
+
+  Future<void> _loadBookings() async {
+    final prefs = await SharedPreferences.getInstance();
+    final franchiseId =
+        prefs.getString('franchise_id') ?? '696f38bc234900fccddfb757';
+    setState(() => _isLoading = true);
+    try {
+      final response = await _dio.get('bookings/franchise/$franchiseId');
+      setState(() {
+        _bookings =
+            (response.data as List).map((b) => Booking.fromJson(b)).toList()
+              ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        _totalRevenue = _bookings
+            .where((b) => b.status == 'completed')
+            .fold(0.0, (sum, b) => sum + b.totalAmount);
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -61,18 +58,6 @@ class _BookingsScreenState extends State<BookingsScreen>
         backgroundColor: Colors.white,
         elevation: 0,
         title: Text('Bookings', style: AppTextStyles.heading2),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list, color: Colors.black),
-            onPressed: () {
-              // TODO: Open Filter Modal
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.search, color: Colors.black),
-            onPressed: () {},
-          ),
-        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primaryGreen,
@@ -87,108 +72,124 @@ class _BookingsScreenState extends State<BookingsScreen>
           ],
         ),
       ),
-      body: Column(
-        children: [
-          // Top Stats (Horizontal Scroll)
-          Container(
-            height: 125,
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: const [
-                DarkStatCard(
-                  title: 'Total Today',
-                  value: '12',
-                  icon: Icons.today,
-                ),
-                SizedBox(width: 8),
-                DarkStatCard(
-                  title: 'In Progress',
-                  value: '5',
-                  icon: Icons.handyman,
-                ),
-                SizedBox(width: 8),
-                DarkStatCard(
-                  title: 'Completed',
-                  value: '3',
-                  icon: Icons.check_circle,
-                ),
-                SizedBox(width: 8),
-                DarkStatCard(
-                  title: 'Pending',
-                  value: '3',
-                  icon: Icons.pending_actions,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Booking List
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
               children: [
-                _buildBookingList(_bookings), // All
-                _buildBookingList(
-                  _bookings
-                      .where((b) => b.status == BookingStatus.pending)
-                      .toList(),
-                ), // Pending
-                _buildBookingList(
-                  _bookings
-                      .where(
-                        (b) =>
-                            b.status == BookingStatus.diagnosis ||
-                            b.status == BookingStatus.repair,
-                      )
-                      .toList(),
-                ), // In Progress
-                _buildBookingList(
-                  _bookings
-                      .where((b) => b.status == BookingStatus.completed)
-                      .toList(),
-                ), // Completed
+                _buildStats(),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildBookingList(_bookings),
+                      _buildBookingList(
+                        _bookings
+                            .where(
+                              (b) =>
+                                  b.status == 'pending' ||
+                                  b.status == 'confirmed',
+                            )
+                            .toList(),
+                      ),
+                      _buildBookingList(
+                        _bookings
+                            .where((b) => b.status == 'in-progress')
+                            .toList(),
+                      ),
+                      _buildBookingList(
+                        _bookings
+                            .where((b) => b.status == 'completed')
+                            .toList(),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
+    );
+  }
+
+  Widget _buildStats() {
+    return Container(
+      height: 185,
+      color: Colors.white,
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          DarkStatCard(
+            title: 'Total Bookings',
+            value: _bookings.length.toString(),
+            icon: Icons.today,
+          ),
+          const SizedBox(width: 8),
+          DarkStatCard(
+            title: 'Total Revenue',
+            value: '₹${_totalRevenue.toStringAsFixed(0)}',
+            icon: Icons.currency_rupee_rounded,
+          ),
+          const SizedBox(width: 8),
+          DarkStatCard(
+            title: 'In Progress',
+            value: _bookings
+                .where((b) => b.status == 'in-progress')
+                .length
+                .toString(),
+            icon: Icons.handyman,
+          ),
+          const SizedBox(width: 8),
+          DarkStatCard(
+            title: 'Completed',
+            value: _bookings
+                .where((b) => b.status == 'completed')
+                .length
+                .toString(),
+            icon: Icons.check_circle,
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {},
-        backgroundColor: AppColors.primaryBlack,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('New Booking', style: TextStyle(color: Colors.white)),
       ),
     );
   }
 
   Widget _buildBookingList(List<Booking> list) {
     if (list.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      return RefreshIndicator(
+        onRefresh: _loadBookings,
+        child: ListView(
           children: [
-            Icon(Icons.assignment_outlined, size: 64, color: Colors.grey[300]),
-            const SizedBox(height: 16),
-            Text('No bookings found', style: AppTextStyles.bodyLarge),
+            SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+            Center(
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.assignment_outlined,
+                    size: 64,
+                    color: Colors.grey[300],
+                  ),
+                  const SizedBox(height: 16),
+                  Text('No bookings found', style: AppTextStyles.bodyLarge),
+                ],
+              ),
+            ),
           ],
         ),
       );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: list.length,
-      itemBuilder: (context, index) {
-        return BookingCard(
-          booking: list[index],
-          onTap: () {
-            context.push('/booking-details/${list[index].id}');
-          },
-        );
-      },
+    return RefreshIndicator(
+      onRefresh: _loadBookings,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: list.length,
+        itemBuilder: (context, index) {
+          final booking = list[index];
+          return BookingCard(
+            booking: booking,
+            onTap: () => context.push('/booking-details/${booking.id}'),
+          );
+        },
+      ),
     );
   }
 }

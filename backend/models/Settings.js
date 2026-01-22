@@ -2,9 +2,11 @@ const mongoose = require('mongoose');
 
 const SettingsSchema = new mongoose.Schema({
     siteName: { type: String, default: 'Fixxev' },
+    companyName: { type: String },
     contactEmail: { type: String },
     contactPhone: { type: String },
     address: { type: String },
+    gstNumber: { type: String },
     maintenanceMode: { type: Boolean, default: false },
     emailNotifications: { type: Boolean, default: true },
     socialLinks: {

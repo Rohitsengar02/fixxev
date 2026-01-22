@@ -14,7 +14,10 @@ const FranchiseSchema = new mongoose.Schema({
     password: { type: String }, // Optional for Google Sign-In
     googleId: { type: String }, // For Google Sign-In
     mobile: { type: String },
+    fcmToken: { type: String, default: null },
     address: { type: String },
+    latitude: { type: Number, default: 0.0 },
+    longitude: { type: Number, default: 0.0 },
     city: { type: String },
     pincode: { type: String },
     gstNumber: { type: String },
@@ -48,7 +51,40 @@ const FranchiseSchema = new mongoose.Schema({
     agreedAt: { type: Date },
     applicationSubmittedAt: { type: Date },
     joinedDate: { type: Date, default: Date.now },
-    profileImage: { type: String, default: '' }
+    profileImage: { type: String, default: '' },
+    galleryImages: [{ type: String }],
+    description: { type: String, default: '' },
+    businessHours: [{
+        day: String,
+        open: String,
+        close: String,
+        isClosed: { type: Boolean, default: false }
+    }],
+    additionalFeatures: [{
+        name: String,
+        value: { type: Boolean, default: false }
+    }],
+    technicians: [{
+        name: String,
+        specialization: String,
+        experience: String,
+        image: String,
+        rating: { type: Number, default: 4.5 }
+    }],
+    services: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Service' }],
+    serviceRequests: [{
+        service: { type: mongoose.Schema.Types.ObjectId, ref: 'Service' },
+        isCustom: { type: Boolean, default: false },
+        customData: {
+            name: String,
+            category: String,
+            description: String,
+            price: Number,
+            image: String
+        },
+        status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending' },
+        requestedAt: { type: Date, default: Date.now }
+    }]
 }, { timestamps: true, collection: 'franchisers' });
 
 // Hash password before saving

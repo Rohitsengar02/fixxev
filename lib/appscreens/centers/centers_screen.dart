@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:fixxev/core/theme/app_colors.dart';
 import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:fixxev/appscreens/map/map_screen.dart';
+import 'package:fixxev/core/services/api_service.dart';
+import 'package:fixxev/core/utils/url_fixer.dart';
+import 'package:go_router/go_router.dart';
 
 class CentersScreen extends StatefulWidget {
   const CentersScreen({super.key});
@@ -11,62 +14,75 @@ class CentersScreen extends StatefulWidget {
 }
 
 class _CentersScreenState extends State<CentersScreen> {
+  final ApiService _apiService = ApiService();
   bool _isMapView = false;
-  String _selectedBrand = 'All';
+  bool _isLoading = true;
+  List<dynamic> _franchises = [];
+  List<dynamic> _filteredFranchises = [];
   final TextEditingController _searchController = TextEditingController();
 
-  final List<String> _brands = [
-    'All',
-    'Tata',
-    'MG',
-    'Mahindra',
-    'BYD',
-    'Kia',
-    'Hyundai',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadFranchises();
+    _searchController.addListener(_onSearchChanged);
+  }
 
-  final List<Map<String, dynamic>> _centers = [
-    {
-      'name': 'FIXXEV Noida Hub',
-      'rating': 4.8,
-      'distance': '2.5 km',
-      'brands': ['Tata', 'MG'],
-      'services': ['Battery', 'Software', 'Charging'],
-      'pickup': true,
-      'hours': '10 AM - 7 PM',
-      'isOpen': true,
-      'price': '₹₹',
-    },
-    {
-      'name': 'Electric Pro Gurgaon',
-      'rating': 4.5,
-      'distance': '5.1 km',
-      'brands': ['Mahindra', 'Tata'],
-      'services': ['Motor', 'Battery', 'Tyres'],
-      'pickup': true,
-      'hours': '9 AM - 8 PM',
-      'isOpen': true,
-      'price': '₹₹₹',
-    },
-    {
-      'name': 'EV Care Ghaziabad',
-      'rating': 4.2,
-      'distance': '1.2 km',
-      'brands': ['BYD', 'MG'],
-      'services': ['Charging', 'Software'],
-      'pickup': false,
-      'hours': '10 AM - 6 PM',
-      'isOpen': false,
-      'price': '₹',
-    },
-  ];
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFranchises() async {
+    try {
+      final franchises = await _apiService.getFranchises();
+      if (mounted) {
+        setState(() {
+          // Only show Approved or Active centers to users
+          _franchises = franchises
+              .where(
+                (f) => f['status'] == 'Approved' || f['status'] == 'Active',
+              )
+              .toList();
+          _filteredFranchises = _franchises;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error loading franchises: $e')));
+      }
+    }
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.toLowerCase();
+    setState(() {
+      _filteredFranchises = _franchises.where((f) {
+        final name = (f['name'] ?? '').toString().toLowerCase();
+        final location = (f['location'] ?? '').toString().toLowerCase();
+        final city = (f['city'] ?? '').toString().toLowerCase();
+        return name.contains(query) ||
+            location.contains(query) ||
+            city.contains(query);
+      }).toList();
+    });
+  }
+
+  void _navigateToDetail(Map<String, dynamic> franchise) {
+    context.push('/app/centers/detail', extra: franchise);
+  }
 
   @override
   Widget build(BuildContext context) {
     if (_isMapView) {
       return Stack(
         children: [
-          const MapScreen(showControls: false),
+          MapScreen(showControls: false, franchises: _filteredFranchises),
           Positioned(
             top: 60,
             left: 20,
@@ -115,33 +131,43 @@ class _CentersScreenState extends State<CentersScreen> {
           children: [
             _buildHeader(),
             _buildSearchBar(),
-            _buildBrandFilters(),
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildTopRatedSection(),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 10,
-                      ),
-                      child: Text(
-                        'All Service Centers',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _filteredFranchises.isEmpty
+                  ? const Center(child: Text('No service centers found'))
+                  : RefreshIndicator(
+                      onRefresh: _loadFranchises,
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_searchController.text.isEmpty)
+                              _buildTopRatedSection(),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 10,
+                              ),
+                              child: Text(
+                                _searchController.text.isEmpty
+                                    ? 'All Service Centers'
+                                    : 'Search Results (${_filteredFranchises.length})',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            ..._filteredFranchises
+                                .map((franchise) => _buildCenterCard(franchise))
+                                .toList(),
+                            const SizedBox(height: 100),
+                          ],
                         ),
                       ),
                     ),
-                    ..._centers
-                        .map((center) => _buildCenterCard(center))
-                        .toList(),
-                    const SizedBox(height: 100),
-                  ],
-                ),
-              ),
             ),
           ],
         ),
@@ -182,7 +208,7 @@ class _CentersScreenState extends State<CentersScreen> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Ghaziabad, India',
+                    'India',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: Colors.grey[600],
                     ),
@@ -191,13 +217,9 @@ class _CentersScreenState extends State<CentersScreen> {
               ),
             ],
           ),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.filter_list_rounded, color: Colors.black),
+          IconButton(
+            onPressed: _loadFranchises,
+            icon: const Icon(Icons.refresh, color: AppColors.primaryBlue),
           ),
         ],
       ),
@@ -215,9 +237,18 @@ class _CentersScreenState extends State<CentersScreen> {
         child: TextField(
           controller: _searchController,
           decoration: InputDecoration(
-            hintText: 'Search EV service centers...',
+            hintText: 'Search by name or location...',
             hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
             prefixIcon: const Icon(Icons.search, color: Colors.grey),
+            suffixIcon: _searchController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear, size: 20),
+                    onPressed: () {
+                      _searchController.clear();
+                      _onSearchChanged();
+                    },
+                  )
+                : null,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 15),
           ),
@@ -226,133 +257,142 @@ class _CentersScreenState extends State<CentersScreen> {
     );
   }
 
-  Widget _buildBrandFilters() {
-    return SizedBox(
-      height: 60,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _brands.length,
-        itemBuilder: (context, index) {
-          final isSelected = _selectedBrand == _brands[index];
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-            child: GestureDetector(
-              onTap: () => setState(() => _selectedBrand = _brands[index]),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primaryBlue : Colors.grey[100],
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  _brands[index],
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black87,
-                    fontWeight: isSelected
-                        ? FontWeight.bold
-                        : FontWeight.normal,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
   Widget _buildTopRatedSection() {
+    final topRated = _franchises.take(3).toList();
+    if (topRated.isEmpty) return const SizedBox.shrink();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 24, vertical: 15),
           child: Text(
-            'Top Rated Centers',
+            'Recommended Centers',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
         ),
         SizedBox(
-          height: 160,
+          height: 180,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: 2,
+            itemCount: topRated.length,
             itemBuilder: (context, index) {
-              return Container(
-                width: 280,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: AppColors.blueGradient,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryBlue.withOpacity(0.2),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              final center = topRated[index];
+              return GestureDetector(
+                onTap: () => _navigateToDetail(center),
+                child: Container(
+                  width: 250,
+                  margin: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'PREMIUM PARTNER',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1,
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  gradient: AppColors.blueGradient,
+                                ),
+                                child:
+                                    center['profileImage'] != null &&
+                                        center['profileImage'] != ''
+                                    ? Image.network(
+                                        UrlFixer.getImageUrl(
+                                          center['profileImage'],
+                                        ),
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                const Icon(
+                                                  Icons.ev_station_rounded,
+                                                  color: Colors.white,
+                                                  size: 48,
+                                                ),
+                                      )
+                                    : const Icon(
+                                        Icons.ev_station_rounded,
+                                        color: Colors.white,
+                                        size: 48,
+                                      ),
+                              ),
+                              Positioned(
+                                top: 12,
+                                right: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Row(
+                                    children: [
+                                      Icon(
+                                        Icons.star,
+                                        color: Colors.amber,
+                                        size: 12,
+                                      ),
+                                      Text(
+                                        ' 4.8',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Row(
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(Icons.star, color: Colors.white, size: 12),
                               Text(
-                                ' 4.9',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
+                                center['name'] ?? 'Fixxev Partner',
+                                style: const TextStyle(
                                   fontWeight: FontWeight.bold,
+                                  fontSize: 14,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                center['location'] ?? 'Location not specified',
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontSize: 11,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
                       ],
                     ),
-                    const Spacer(),
-                    const Text(
-                      'Elite EV Solutions',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const Text(
-                      'Sec 62, Noida • 3.0 km away',
-                      style: TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
+                  ),
                 ),
               );
             },
@@ -363,162 +403,186 @@ class _CentersScreenState extends State<CentersScreen> {
   }
 
   Widget _buildCenterCard(Map<String, dynamic> center) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey[200]!),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.primaryBlue.withOpacity(0.1),
-                      AppColors.primaryBlue.withOpacity(0.05),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.ev_station_rounded,
-                    color: AppColors.primaryBlue,
-                    size: 36,
-                  ),
-                ),
+    bool isApproved =
+        center['status'] == 'Approved' || center['status'] == 'Active';
+    String image = center['profileImage'] ?? '';
+    String category = center['category'] ?? 'EV Expert';
+
+    // Rating requested to be 5.0 for all
+    const double rating = 5.0;
+
+    // Real tech count from array or field
+    final techniciansRaw = center['technicians'];
+    final int techCount = (techniciansRaw is List)
+        ? techniciansRaw.length
+        : (center['technicianCount'] ?? 0);
+
+    return GestureDetector(
+      onTap: () => _navigateToDetail(center),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey[100]!),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.02),
+              blurRadius: 10,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(15),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          center['name'],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(15),
+                child: image.isNotEmpty
+                    ? Image.network(
+                        UrlFixer.getImageUrl(image),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                              Icons.ev_station_rounded,
+                              color: AppColors.primaryBlue,
+                              size: 32,
+                            ),
+                      )
+                    : const Icon(
+                        Icons.ev_station_rounded,
+                        color: AppColors.primaryBlue,
+                        size: 32,
+                      ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          center['name'] ?? 'Service Center',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              color: Colors.amber,
-                              size: 16,
+                      ),
+                      Row(
+                        children: [
+                          const Icon(Icons.star, color: Colors.amber, size: 14),
+                          Text(
+                            ' $rating',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
                             ),
-                            Text(
-                              ' ${center['rating']}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${center['distance']} • ${center['hours']}',
-                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryBlue.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          category.toUpperCase(),
+                          style: const TextStyle(
+                            color: AppColors.primaryBlue,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: center['isOpen']
-                            ? Colors.green[50]
-                            : Colors.red[50],
-                        borderRadius: BorderRadius.circular(8),
+                      const SizedBox(width: 8),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 11,
+                        color: Colors.grey,
                       ),
-                      child: Text(
-                        center['isOpen'] ? 'OPEN NOW' : 'CLOSED',
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${center['city'] ?? 'Unknown City'}',
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    center['address'] ?? center['location'] ?? '',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 10),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isApproved
+                              ? Colors.green[50]
+                              : Colors.orange[50],
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          isApproved ? 'CERTIFIED' : 'PENDING',
+                          style: TextStyle(
+                            color: isApproved ? Colors.green : Colors.orange,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$techCount Technicians',
                         style: TextStyle(
-                          color: center['isOpen'] ? Colors.green : Colors.red,
+                          color: Colors.grey[600],
                           fontSize: 10,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(height: 1),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: (center['brands'] as List)
-                    .map((b) => _buildMiniTag(b as String))
-                    .toList(),
-              ),
-              ElevatedButton(
-                onPressed: () {},
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryBlue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    ],
                   ),
-                  elevation: 0,
-                  minimumSize: const Size(100, 36),
-                ),
-                child: const Text(
-                  'Book',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                ],
               ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMiniTag(String label) {
-    return Container(
-      margin: const EdgeInsets.only(right: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: Colors.grey,
+            ),
+          ],
         ),
       ),
     );

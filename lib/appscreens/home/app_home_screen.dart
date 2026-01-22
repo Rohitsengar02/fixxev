@@ -8,6 +8,11 @@ import 'package:fixxev/appscreens/profile/profile_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
+import 'package:fixxev/core/services/api_service.dart';
+
+import 'package:fixxev/core/services/socket_service.dart';
+import 'package:fixxev/core/services/firebase_messaging_service.dart';
+import 'package:fixxev/core/utils/url_fixer.dart';
 
 class AppHomeScreen extends StatefulWidget {
   const AppHomeScreen({super.key});
@@ -18,6 +23,27 @@ class AppHomeScreen extends StatefulWidget {
 
 class _AppHomeScreenState extends State<AppHomeScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+
+      // Initialize Socket
+      final socketService = Provider.of<SocketService>(context, listen: false);
+      socketService.initSocket(authProvider);
+
+      // Initialize FCM
+      if (authProvider.user != null) {
+        final fcmService = Provider.of<FirebaseMessagingService>(
+          context,
+          listen: false,
+        );
+        fcmService.initialize(authProvider.user!.uid);
+      }
+    });
+  }
 
   final List<Widget> _screens = [
     const _HomeTab(),
@@ -80,34 +106,89 @@ class _AppHomeScreenState extends State<AppHomeScreen> {
   }
 }
 
-class _HomeTab extends StatelessWidget {
+class _HomeTab extends StatefulWidget {
   const _HomeTab();
 
   @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  Map<String, dynamic>? _dashboardData;
+  bool _isLoading = true;
+  final ApiService _apiService = ApiService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (authProvider.user == null) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final data = await _apiService.getUserDashboard(authProvider.user!.uid);
+      setState(() {
+        _dashboardData = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildHeader(context),
-          _buildEVStatusCard(),
-          _buildQuickActions(),
-          _buildRoadsideEmergency(),
-          _buildNearbyServiceCenters(),
-          _buildRecommendedSection(),
-          _buildOffersSection(),
-          _buildServiceCategories(),
-          _buildOngoingBookings(),
-          _buildVehicleTips(),
-          const SizedBox(height: 30),
-        ],
+    if (_isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final data = _dashboardData;
+    final user = data?['user'] ?? {};
+    final address = user['defaultAddress'];
+    final ongoingBookings = data?['ongoingBookings'] as List? ?? [];
+    final nearbyCenters = data?['nearbyCenters'] as List? ?? [];
+    final defaultVehicle = data?['defaultVehicle'];
+    final allServices = data?['allServices'] as List? ?? [];
+    final offers = data?['offers'] as List? ?? [];
+    final expertTips = data?['expertTips'] as List? ?? [];
+
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildHeader(context, user, address),
+            _buildEVStatusCard(defaultVehicle),
+            if (allServices.isNotEmpty) _buildAllServicesSection(allServices),
+
+            if (nearbyCenters.isNotEmpty)
+              _buildNearbyServiceCenters(nearbyCenters),
+
+            if (offers.isNotEmpty) _buildOffersSection(offers),
+            if (ongoingBookings.isNotEmpty)
+              _buildOngoingBookings(ongoingBookings),
+
+            if (expertTips.isNotEmpty) _buildVehicleTips(expertTips),
+            const SizedBox(height: 30),
+          ],
+        ),
       ),
     );
   }
 
   // 1. Header Section
-  Widget _buildHeader(BuildContext context) {
-    final user = Provider.of<AuthProvider>(context).user;
+  Widget _buildHeader(
+    BuildContext context,
+    Map<String, dynamic> user,
+    dynamic address,
+  ) {
     return Container(
       padding: const EdgeInsets.only(top: 60, left: 24, right: 24, bottom: 20),
       child: Row(
@@ -119,7 +200,9 @@ class _HomeTab extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    'Ghaziabad, India',
+                    address != null
+                        ? '${address['city']}, ${address['state']}'
+                        : 'Set Location',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: Colors.grey[600],
                       fontWeight: FontWeight.w600,
@@ -134,7 +217,7 @@ class _HomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Hi ${user?.displayName?.split(' ').first ?? 'User'} 👋',
+                'Hi ${user['displayName']?.split(' ').first ?? 'User'} 👋',
                 style: AppTextStyles.heading2.copyWith(
                   fontWeight: FontWeight.w900,
                   fontSize: 24,
@@ -159,12 +242,19 @@ class _HomeTab extends StatelessWidget {
               CircleAvatar(
                 radius: 22,
                 backgroundColor: AppColors.primaryBlue,
-                backgroundImage: user?.photoURL != null
-                    ? NetworkImage(user!.photoURL!)
+                backgroundImage:
+                    user['photoURL'] != null &&
+                        user['photoURL'].toString().isNotEmpty
+                    ? NetworkImage(UrlFixer.getImageUrl(user['photoURL']))
                     : null,
-                child: user?.photoURL == null
+                child:
+                    user['photoURL'] == null ||
+                        user['photoURL'].toString().isEmpty
                     ? const Icon(Icons.person, color: Colors.white)
                     : null,
+                onBackgroundImageError: (exception, stackTrace) {
+                  print('User photo error: $exception');
+                },
               ),
             ],
           ),
@@ -174,7 +264,46 @@ class _HomeTab extends StatelessWidget {
   }
 
   // 2. Your EV Status Card
-  Widget _buildEVStatusCard() {
+  Widget _buildEVStatusCard(dynamic vehicle) {
+    if (vehicle == null) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.primaryBlue.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: AppColors.primaryBlue.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.add_circle_outline, color: AppColors.primaryBlue),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No Vehicle Found',
+                    style: AppTextStyles.bodyLarge.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Text(
+                    'Add your EV to see smart insights',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.push('/app/add-vehicle'),
+              child: const Text('Add Now'),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
       padding: const EdgeInsets.all(20),
@@ -198,7 +327,7 @@ class _HomeTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'TATA NEXON EV',
+                    '${vehicle['brand']?.toString().toUpperCase()} ${vehicle['model']?.toString().toUpperCase()}',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: Colors.white.withOpacity(0.8),
                       fontWeight: FontWeight.w900,
@@ -207,7 +336,7 @@ class _HomeTab extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Active Status',
+                    'Smart Insights',
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -227,20 +356,21 @@ class _HomeTab extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildStatusItem(Icons.battery_charging_full, '78%', 'Battery'),
-              _buildStatusItem(Icons.route, '210 km', 'Range'),
-              _buildStatusItem(Icons.history, '15 Days', 'Last Sv'),
-            ],
-          ),
-          const Divider(color: Colors.white24, height: 30),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Warranty: Valid until Oct 2026',
-                style: AppTextStyles.bodySmall.copyWith(color: Colors.white70),
+              _buildStatusItem(
+                Icons.battery_charging_full,
+                '${vehicle['batteryLevel'] ?? 0}%',
+                'Battery',
               ),
-              const Icon(Icons.verified_user, color: Colors.white, size: 16),
+              _buildStatusItem(
+                Icons.route,
+                '${vehicle['range'] ?? 0} km',
+                'Range',
+              ),
+              _buildStatusItem(
+                Icons.verified,
+                (vehicle['plateNumber'] ?? 'N/A').toString().toUpperCase(),
+                'Plate',
+              ),
             ],
           ),
         ],
@@ -269,112 +399,113 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
-  // 3. Primary Service Shortcuts
-  Widget _buildQuickActions() {
-    final actions = [
-      {
-        'icon': Icons.grid_view_rounded,
-        'label': 'All Services',
-        'color': AppColors.primaryBlue,
-        'route': '/app/services?category=All',
-      },
-      {
-        'icon': Icons.health_and_safety,
-        'label': 'EV Checkup',
-        'color': AppColors.secondaryGreen,
-        'route': '/app/services?category=Inspection',
-      },
-      {
-        'icon': Icons.ev_station,
-        'label': 'Charging',
-        'color': Colors.orange,
-        'route': '/app/services?category=Maintenance',
-      },
-      {
-        'icon': Icons.build_circle,
-        'label': 'Repairs',
-        'color': Colors.purple,
-        'route': '/app/services?category=Repairs',
-      },
-      {
-        'icon': Icons.cleaning_services,
-        'label': 'Cleaning',
-        'color': Colors.redAccent,
-        'route': '/app/services?category=Cleaning',
-      },
-      {
-        'icon': Icons.car_crash,
-        'label': 'Roadside',
-        'color': Colors.blueGrey,
-        'route': '/app/services?category=Roadside',
-      },
-    ];
-
+  // All Services Section
+  Widget _buildAllServicesSection(List<dynamic> services) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Quick Actions',
-            style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 15,
-              crossAxisSpacing: 15,
-              childAspectRatio: 0.9,
-            ),
-            itemCount: actions.length,
-            itemBuilder: (context, index) {
-              return GestureDetector(
-                onTap: () {
-                  if (actions[index]['route'] != null) {
-                    context.push(actions[index]['route'] as String);
-                  }
-                },
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: (actions[index]['color'] as Color).withOpacity(
-                          0.1,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(
-                        actions[index]['icon'] as IconData,
-                        color: actions[index]['color'] as Color,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      actions[index]['label'] as String,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
-                        color: AppColors.textDark,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Available Services',
+                style: AppTextStyles.heading3.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-              );
-            },
+              ),
+              TextButton(
+                onPressed: () => context.push('/app/services?category=All'),
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 160,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: services.length,
+              itemBuilder: (context, index) {
+                final service = services[index];
+                return Container(
+                  width: 130,
+                  margin: const EdgeInsets.only(right: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.grey[200]!),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[100],
+                              image:
+                                  service['image'] != null &&
+                                      service['image'].toString().isNotEmpty
+                                  ? DecorationImage(
+                                      image: NetworkImage(
+                                        UrlFixer.getImageUrl(service['image']),
+                                      ),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : null,
+                            ),
+                            child: service['image'] == null
+                                ? const Icon(
+                                    Icons.build,
+                                    color: AppColors.primaryBlue,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                service['serviceName'] ?? 'Service',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '₹${service['price']}',
+                                style: const TextStyle(
+                                  color: AppColors.primaryBlue,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  // 4. Nearby Service Centers
-  Widget _buildNearbyServiceCenters() {
+  // 4. Nearby Service Centers (UPGRADED BEAUTIFUL CARDS)
+  Widget _buildNearbyServiceCenters(List<dynamic> centers) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Column(
@@ -392,9 +523,9 @@ class _HomeTab extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: () {},
+                  onPressed: () => context.push('/app/centers'),
                   child: const Text(
-                    'View Map',
+                    'View All',
                     style: TextStyle(
                       color: AppColors.primaryBlue,
                       fontWeight: FontWeight.bold,
@@ -406,103 +537,156 @@ class _HomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           SizedBox(
-            height: 220,
+            height: 280, // Increased height for images
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: 3,
+              itemCount: centers.length,
               itemBuilder: (context, index) {
-                return Container(
-                  width: 280,
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 5,
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.grey[100]!),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.03),
-                        blurRadius: 10,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(10),
+                final center = centers[index];
+                final image =
+                    center['profileImage'] ??
+                    'https://images.unsplash.com/photo-1486006396193-471e6144cf0e?auto=format&fit=crop&w=500&q=80';
+
+                return GestureDetector(
+                  onTap: () =>
+                      context.push('/app/centers/detail', extra: center),
+                  child: Container(
+                    width: 300,
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.06),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Main Image
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(24),
+                              ),
+                              child: Image.network(
+                                UrlFixer.getImageUrl(image),
+                                height: 160,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                      height: 160,
+                                      color: Colors.grey[200],
+                                      child: const Icon(
+                                        Icons.broken_image,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.business,
-                              color: Colors.blue,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'FIXXEV Noida Hub',
-                                  style: AppTextStyles.bodyLarge.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                            Positioned(
+                              top: 12,
+                              right: 12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
                                 ),
-                                Text(
-                                  'Distance: 2.5 km',
-                                  style: AppTextStyles.bodySmall.copyWith(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withOpacity(0.6),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.star,
+                                      color: Colors.amber,
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${center['rating'] ?? 5.0}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      center['name'] ?? 'Hub',
+                                      style: AppTextStyles.bodyLarge.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    '${center['distance'] ?? '2.4 km'}',
+                                    style: const TextStyle(
+                                      color: AppColors.primaryBlue,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.location_on,
+                                    size: 12,
                                     color: Colors.grey,
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.star, color: Colors.amber, size: 16),
-                          const Text(
-                            ' 4.8',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 15),
-                      Row(
-                        children: [
-                          _buildMiniTag('Fast Service'),
-                          const SizedBox(width: 8),
-                          _buildMiniTag('TATA Support'),
-                        ],
-                      ),
-                      const Spacer(),
-                      ElevatedButton(
-                        onPressed: () {},
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryBlue,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                          minimumSize: const Size(double.infinity, 40),
-                        ),
-                        child: const Text(
-                          'Book Now',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      center['address'] ??
+                                          center['location'] ??
+                                          'Nearby',
+                                      style: const TextStyle(
+                                        color: Colors.grey,
+                                        fontSize: 12,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -513,166 +697,85 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildMiniTag(String label) {
+  // 6. Offers Section
+  Widget _buildOffersSection(List<dynamic> offers) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(6),
+      height: 180,
+      margin: const EdgeInsets.symmetric(vertical: 20),
+      child: PageView.builder(
+        itemCount: offers.length,
+        itemBuilder: (context, index) {
+          final offer = offers[index];
+          return GestureDetector(
+            onTap: () => context.push('/app/offer-detail', extra: offer),
+            child: _buildOfferBanner(
+              offer['title'] ?? 'Special Offer',
+              offer['description'] ?? 'Limited time offer',
+              offer['image'],
+              index % 2 == 0 ? Colors.green : Colors.indigo,
+            ),
+          );
+        },
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-          color: Colors.grey,
+    );
+  }
+
+  Widget _buildOfferBanner(
+    String title,
+    String sub,
+    String? imageUrl,
+    Color color,
+  ) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        image: imageUrl != null && imageUrl.isNotEmpty
+            ? DecorationImage(
+                image: NetworkImage(UrlFixer.getImageUrl(imageUrl)),
+                fit: BoxFit.cover,
+              )
+            : null,
+        gradient: imageUrl == null || imageUrl.isEmpty
+            ? LinearGradient(colors: [color, color.withOpacity(0.7)])
+            : null,
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [Colors.black.withOpacity(0.8), Colors.transparent],
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              sub,
+              style: const TextStyle(color: Colors.white70),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  // 5. Recommended Section
-  Widget _buildRecommendedSection() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Recommended for You',
-            style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          _buildRecommendCard(
-            Icons.update,
-            'Software Update',
-            'V2.0.4 available for your Nexon EV',
-            Colors.blue,
-          ),
-          const SizedBox(height: 12),
-          _buildRecommendCard(
-            Icons.tire_repair,
-            'Tyre Rotation',
-            'Optimal grip performance checkup',
-            Colors.orange,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRecommendCard(
-    IconData icon,
-    String title,
-    String sub,
-    Color color,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.1)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 30),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: AppTextStyles.bodyLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  sub,
-                  style: AppTextStyles.bodySmall.copyWith(
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
-        ],
-      ),
-    );
-  }
-
-  // 6. Service Categories
-  Widget _buildServiceCategories() {
-    final categories = [
-      {
-        'title': 'Battery Services',
-        'icon': Icons.battery_charging_full_rounded,
-      },
-      {
-        'title': 'Motor & Controller',
-        'icon': Icons.settings_input_component_rounded,
-      },
-      {'title': 'Diagnostics', 'icon': Icons.monitor_heart_rounded},
-      {'title': 'Body & Paint', 'icon': Icons.format_paint_rounded},
-    ];
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Service Categories',
-            style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 15,
-              mainAxisSpacing: 15,
-              childAspectRatio: 1.5,
-            ),
-            itemCount: categories.length,
-            itemBuilder: (context, index) {
-              return Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey[200]!),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      categories[index]['icon'] as IconData,
-                      color: AppColors.secondaryGreen,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      categories[index]['title'] as String,
-                      style: AppTextStyles.bodySmall.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   // 7. Ongoing Bookings
-  Widget _buildOngoingBookings() {
+  Widget _buildOngoingBookings(List<dynamic> bookings) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
@@ -683,72 +786,66 @@ class _HomeTab extends StatelessWidget {
             style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: AppColors.secondaryGreen.withOpacity(0.3),
+          ...bookings.map(
+            (b) => Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: AppColors.secondaryGreen.withOpacity(0.3),
+                ),
               ),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Order ID: #EV-9874',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Order ID: ${b['bookingId']}',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondaryGreen.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'In Progress',
-                        style: TextStyle(
-                          color: AppColors.secondaryGreen,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryGreen.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          b['status'].toString().toUpperCase(),
+                          style: const TextStyle(
+                            color: AppColors.secondaryGreen,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                const LinearProgressIndicator(
-                  value: 0.6,
-                  color: AppColors.secondaryGreen,
-                  backgroundColor: Colors.black12,
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Service: Full Body Polish',
-                      style: TextStyle(fontSize: 12, color: Colors.grey),
-                    ),
-                    GestureDetector(
-                      onTap: () {},
-                      child: const Text(
-                        'TRACK NOW',
-                        style: TextStyle(
-                          color: AppColors.primaryBlue,
-                          fontWeight: FontWeight.bold,
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on,
+                        size: 12,
+                        color: Colors.grey,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        b['franchiseDetails']?['name'] ?? 'Center',
+                        style: const TextStyle(
                           fontSize: 12,
+                          color: Colors.grey,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -756,244 +853,101 @@ class _HomeTab extends StatelessWidget {
     );
   }
 
-  // 8. Roadside Support (Emergency Block)
-  Widget _buildRoadsideEmergency() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      decoration: BoxDecoration(
-        color: Colors.red[50],
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.red[100]!),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  color: Colors.red,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.sos_rounded,
-                  color: Colors.white,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 15),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Emergency Support',
-                      style: AppTextStyles.bodyLarge.copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.red[900],
-                      ),
-                    ),
-                    Text(
-                      '24/7 Roadside Assistance',
-                      style: AppTextStyles.bodySmall.copyWith(
-                        color: Colors.red[700],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _buildEmergencyBtn(Icons.phone, 'Call Now', Colors.red),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildEmergencyBtn(
-                  Icons.car_repair,
-                  'Towing',
-                  Colors.blue,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmergencyBtn(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: Colors.white, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 9. Offers & Discounts
-  Widget _buildOffersSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 24),
-          child: Text(
-            'Exclusive Offers',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 140,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: 2,
-            itemBuilder: (context, index) {
-              return Container(
-                width: 300,
-                margin: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  gradient: index == 0
-                      ? AppColors.blueGradient
-                      : AppColors.tealGradient,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: -20,
-                      bottom: -20,
-                      child: Icon(
-                        Icons.local_offer,
-                        color: Colors.white.withOpacity(0.2),
-                        size: 100,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'FLAT 25% OFF',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 20,
-                            ),
-                          ),
-                          const Text(
-                            'On first battery service',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 15,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              'CODE: FIRSTEV',
-                              style: TextStyle(
-                                color: index == 0
-                                    ? AppColors.primaryBlue
-                                    : AppColors.secondaryGreen,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  // 10. Vehicle Tips
-  Widget _buildVehicleTips() {
+  // 9. Expert Tips
+  Widget _buildVehicleTips(List<dynamic> tips) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'EV expert Tips',
+            'Expert Tips',
             style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              _buildTipItem(
-                'Battery Care',
-                'Keep between 20-80% for longevity.',
-              ),
-              const SizedBox(width: 15),
-              _buildTipItem(
-                'Fast Charging',
-                'Avoid frequent usage of fast DC.',
-              ),
-            ],
+          SizedBox(
+            height: 200,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: tips.length,
+              itemBuilder: (context, index) {
+                final tip = tips[index];
+                return GestureDetector(
+                  onTap: () => context.push('/app/tip-detail', extra: tip),
+                  child: Container(
+                    width: 280,
+                    margin: const EdgeInsets.only(right: 16),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      image: DecorationImage(
+                        image: NetworkImage(UrlFixer.getImageUrl(tip['image'])),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withOpacity(0.8),
+                            Colors.transparent,
+                          ],
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (tip['category'] != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.secondaryGreen,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                tip['category'].toString().toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tip['title'] ?? 'Maintenance Tip',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            tip['description'] ?? 'Expert advice for your EV',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildTipItem(String title, String desc) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.grey[50],
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey[100]!),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.lightbulb, color: Colors.amber, size: 24),
-            const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 4),
-            Text(
-              desc,
-              style: const TextStyle(fontSize: 10, color: Colors.grey),
-            ),
-          ],
-        ),
       ),
     );
   }

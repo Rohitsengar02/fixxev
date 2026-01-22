@@ -3,8 +3,10 @@ import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/screens/dashboard/dashboard_screen.dart';
 import 'package:franchise_app/screens/bookings/bookings_screen.dart';
 import 'package:franchise_app/screens/technicians/technicians_screen.dart';
-import 'package:franchise_app/screens/inventory/inventory_screen.dart';
+import 'package:franchise_app/screens/inventory/services_management_screen.dart';
 import 'package:franchise_app/screens/profile/profile_screen.dart';
+import 'package:franchise_app/core/socket_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -16,11 +18,25 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    _initSocket();
+  }
+
+  Future<void> _initSocket() async {
+    final prefs = await SharedPreferences.getInstance();
+    final franchiseId =
+        prefs.getString('franchise_id') ?? '696f38bc234900fccddfb757';
+    // Initialize socket
+    SocketService().init(franchiseId);
+  }
+
   final List<Widget> _screens = [
     const DashboardScreen(),
     BookingsScreen(),
     const TechniciansScreen(),
-    const InventoryScreen(),
+    const ServicesManagementScreen(),
     const ProfileScreen(),
   ];
 
@@ -49,8 +65,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             label: 'Techs',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.inventory_2_outlined),
-            label: 'Inventory',
+            icon: Icon(Icons.build_circle_outlined),
+            label: 'Services',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person_outline),

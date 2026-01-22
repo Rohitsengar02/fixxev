@@ -11,8 +11,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: '');
-  final _passwordController = TextEditingController(text: '');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _apiService = ApiService();
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -22,13 +22,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
-  }
-
-  void _autoFill() {
-    setState(() {
-      _emailController.text = 'admin@fixxev.com';
-      _passwordController.text = 'admin123';
-    });
   }
 
   Future<void> _handleLogin() async {
@@ -62,8 +55,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -240,68 +231,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               .animate()
                               .fadeIn(delay: 1200.ms, duration: 600.ms)
                               .slideY(begin: 0.3, end: 0),
-
-                          const SizedBox(height: 24),
-
-                          // Dev Helper
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.amber.shade200),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.info_outline,
-                                      size: 16,
-                                      color: Colors.amber.shade700,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Development Mode',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.amber.shade700,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Email: admin@fixxev.com',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade700,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                                Text(
-                                  'Password: admin123',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Colors.grey.shade700,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                TextButton.icon(
-                                  onPressed: _autoFill,
-                                  icon: const Icon(Icons.copy, size: 14),
-                                  label: const Text('Auto-fill'),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.amber.shade700,
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ).animate().fadeIn(delay: 1400.ms, duration: 600.ms),
                         ],
                       ),
                     ),

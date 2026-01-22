@@ -37,6 +37,12 @@ class AppTextStyles {
     height: 1.5,
   );
 
+  static TextStyle get heading3 => GoogleFonts.inter(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    color: AppColors.primaryBlack,
+  );
+
   static TextStyle get buttonLarge => GoogleFonts.inter(
     fontSize: 16,
     fontWeight: FontWeight.w700,

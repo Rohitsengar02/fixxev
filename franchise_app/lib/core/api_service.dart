@@ -1,16 +1,21 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import '../models/franchise_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http_parser/http_parser.dart';
 
 class ApiService {
   late final Dio _dio;
+  late final String baseUrl;
 
-  ApiService() {
+  // Singleton instance
+  static final ApiService _instance = ApiService._internal();
+  factory ApiService() => _instance;
+
+  ApiService._internal() {
     // Load from .env
-    String baseUrl = dotenv.env['API_URL'] ?? 'http://localhost:5001/api';
+    baseUrl = dotenv.env['API_URL'] ?? 'https://fixxev-api.onrender.com/api/';
 
     // Auto-adjust for Android Emulator if on localhost and not web
     if (!kIsWeb && baseUrl.contains('localhost')) {
@@ -22,8 +27,8 @@ class ApiService {
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
         headers: {'Content-Type': 'application/json'},
       ),
     );
@@ -123,22 +128,31 @@ class ApiService {
     }
   }
 
-  Future<FranchiseModel> getProfile() async {
+  Future<Map<String, dynamic>> getProfile() async {
+    try {
+      final response = await _dio.get('/franchises/me');
+      return response.data;
+    } catch (e) {
+      if (e is DioException && e.response != null) {
+        throw Exception(
+          e.response!.data['message'] ?? 'Failed to load profile',
+        );
+      }
+      throw Exception('Failed to load profile: $e');
+    }
+  }
+
+  Future<void> updateProfile(Map<String, dynamic> data) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final id = prefs.getString('franchise_id');
-      return FranchiseModel(
-        id: id ?? '',
-        name: prefs.getString('franchise_name') ?? '',
-        ownerName: '',
-        location: '',
-        technicianCount: 0,
-        rating: 0,
-        status: 'Active',
-        email: '',
-      );
+      if (id == null) throw Exception('No franchise ID found');
+      await _dio.put('/franchises/$id', data: data);
     } catch (e) {
-      throw Exception('Failed to load profile: $e');
+      if (e is DioException && e.response != null) {
+        throw Exception(e.response!.data['message'] ?? 'Update failed');
+      }
+      throw Exception('Update failed: $e');
     }
   }
 
@@ -150,10 +164,39 @@ class ApiService {
   // Upload File (Returns URL)
   Future<String> uploadFile(List<int> bytes, String filename) async {
     try {
+      // Determine content type from filename
+      String ext = filename.split('.').last.toLowerCase();
+      String mimeType = 'image/jpeg'; // Default
+      if (ext == 'png')
+        mimeType = 'image/png';
+      else if (ext == 'webp')
+        mimeType = 'image/webp';
+      else if (ext == 'gif')
+        mimeType = 'image/gif';
+      else if (ext == 'svg')
+        mimeType = 'image/svg+xml';
+
+      // Ensure filename has extension if missing (common in some pickers)
+      if (!filename.contains('.')) {
+        filename = '$filename.jpg';
+      }
+
       FormData formData = FormData.fromMap({
-        'image': MultipartFile.fromBytes(bytes, filename: filename),
+        'image': MultipartFile.fromBytes(
+          bytes,
+          filename: filename,
+          contentType: MediaType.parse(mimeType),
+        ),
       });
-      final response = await _dio.post('/upload', data: formData);
+
+      final response = await _dio.post(
+        '/upload',
+        data: formData,
+        options: Options(
+          contentType: 'multipart/form-data',
+          headers: {'Accept': 'application/json'},
+        ),
+      );
       return response.data['url'];
     } catch (e) {
       if (e is DioException && e.response != null) {
@@ -172,6 +215,64 @@ class ApiService {
         throw Exception(e.response!.data['message'] ?? 'Update failed');
       }
       throw Exception('Update failed: $e');
+    }
+  }
+
+  // Get general settings
+  Future<Map<String, dynamic>> getSettings() async {
+    try {
+      final response = await _dio.get('/settings');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load settings: $e');
+    }
+  }
+
+  // --- Service Management ---
+  Future<Map<String, dynamic>> getMyServices() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final id = prefs.getString('franchise_id');
+      if (id == null) throw Exception('No franchise ID found');
+      final response = await _dio.get('/franchises/services/my/$id');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load services: $e');
+    }
+  }
+
+  Future<List<dynamic>> getAllServices() async {
+    try {
+      final response = await _dio.get('/services');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load all services: $e');
+    }
+  }
+
+  Future<void> requestService({
+    List<String>? serviceIds,
+    List<Map<String, dynamic>>? customServices,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final id = prefs.getString('franchise_id');
+      if (id == null) throw Exception('No franchise ID found');
+      await _dio.post(
+        '/franchises/services/request',
+        data: {
+          'franchiseId': id,
+          'serviceIds': serviceIds,
+          'customServices': customServices,
+        },
+      );
+    } catch (e) {
+      if (e is DioException && e.response != null) {
+        throw Exception(
+          e.response!.data['message'] ?? 'Service request failed',
+        );
+      }
+      throw Exception('Service request failed: $e');
     }
   }
 }

@@ -6,11 +6,19 @@ import 'screens/dashboard_screen.dart';
 import 'screens/franchises_screen.dart';
 import 'screens/franchise_detail_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'screens/analytics_screen.dart';
 
 import 'widgets/admin_layout.dart';
 import 'screens/under_construction_screen.dart';
 import 'screens/users/users_screen.dart';
 import 'screens/users/user_detail_screen.dart';
+import 'screens/settings_screen.dart';
+import 'screens/services_management_screen.dart';
+import 'screens/bookings_screen.dart';
+import 'screens/notifications_screen.dart';
+import 'screens/service_requests_screen.dart';
+import 'screens/offers_management_screen.dart';
+import 'screens/tips_management_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,10 +81,7 @@ class FixxevAdminApp extends StatelessWidget {
         ),
         '/bookings': (context) => const AdminLayout(
           currentRoute: '/bookings',
-          child: FeatureUnderConstructionScreen(
-            title: 'Bookings & Jobs',
-            icon: Icons.calendar_today_rounded,
-          ),
+          child: AdminBookingsScreen(),
         ),
         '/inventory': (context) => const AdminLayout(
           currentRoute: '/inventory',
@@ -85,12 +90,20 @@ class FixxevAdminApp extends StatelessWidget {
             icon: Icons.inventory_2_rounded,
           ),
         ),
+        '/services': (context) => const AdminLayout(
+          currentRoute: '/services',
+          child: ServicesManagementScreen(),
+        ),
         '/ev_database': (context) => const AdminLayout(
           currentRoute: '/ev_database',
           child: FeatureUnderConstructionScreen(
             title: 'EV Database',
             icon: Icons.electric_car_rounded,
           ),
+        ),
+        '/service_requests': (context) => const AdminLayout(
+          currentRoute: '/service_requests',
+          child: ServiceRequestsScreen(),
         ),
         // Finance
         '/finance': (context) => const AdminLayout(
@@ -117,17 +130,15 @@ class FixxevAdminApp extends StatelessWidget {
         // Engagement
         '/notifications': (context) => const AdminLayout(
           currentRoute: '/notifications',
-          child: FeatureUnderConstructionScreen(
-            title: 'Notifications',
-            icon: Icons.notifications_active_rounded,
-          ),
+          child: AdminNotificationsScreen(),
         ),
         '/offers': (context) => const AdminLayout(
           currentRoute: '/offers',
-          child: FeatureUnderConstructionScreen(
-            title: 'Offers & Promotions',
-            icon: Icons.local_offer_rounded,
-          ),
+          child: OffersManagementScreen(),
+        ),
+        '/expert_tips': (context) => const AdminLayout(
+          currentRoute: '/expert_tips',
+          child: TipsManagementScreen(),
         ),
         '/content': (context) => const AdminLayout(
           currentRoute: '/content',
@@ -146,10 +157,7 @@ class FixxevAdminApp extends StatelessWidget {
         // Analytics & System
         '/reports': (context) => const AdminLayout(
           currentRoute: '/reports',
-          child: FeatureUnderConstructionScreen(
-            title: 'Reports & Analytics',
-            icon: Icons.analytics_rounded,
-          ),
+          child: AnalyticsScreen(),
         ),
         '/geo': (context) => const AdminLayout(
           currentRoute: '/geo',
@@ -167,10 +175,7 @@ class FixxevAdminApp extends StatelessWidget {
         ),
         '/settings': (context) => const AdminLayout(
           currentRoute: '/settings',
-          child: FeatureUnderConstructionScreen(
-            title: 'Settings',
-            icon: Icons.settings_rounded,
-          ),
+          child: SettingsScreen(),
         ),
       },
       onGenerateRoute: (settings) {

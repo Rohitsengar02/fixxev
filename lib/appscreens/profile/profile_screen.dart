@@ -4,6 +4,7 @@ import 'package:fixxev/core/theme/app_text_styles.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:fixxev/core/providers/auth_provider.dart';
+import 'package:fixxev/core/utils/url_fixer.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -27,16 +28,32 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _buildVerificationStatus(context, user),
               const SizedBox(height: 24),
-              _buildMembershipCard(),
+              _buildSectionTitle('Vehicle'),
+              _buildMenuTile(
+                icon: Icons.directions_car_outlined,
+                title: 'My Vehicles',
+                subtitle: 'Manage your EVs',
+                onTap: () => context.go('/app/vehicle'),
+              ),
               const SizedBox(height: 24),
-              _buildSectionTitle('Vehicle & Bookings'),
-              _buildVehicleShortcuts(context),
-              const SizedBox(height: 12),
+              _buildSectionTitle('Bookings & Documents'),
               _buildMenuTile(
                 icon: Icons.calendar_today_outlined,
                 title: 'My Bookings',
                 subtitle: 'View active and past services',
                 onTap: () => context.go('/app/bookings'),
+              ),
+              _buildMenuTile(
+                icon: Icons.notifications_none_outlined,
+                title: 'Notifications',
+                subtitle: 'Real-time updates & alerts',
+                onTap: () => context.push('/app/notifications'),
+              ),
+              _buildMenuTile(
+                icon: Icons.location_on_outlined,
+                title: 'Saved Addresses',
+                subtitle: 'Home, Work, Other',
+                onTap: () => context.push('/app/addresses'),
               ),
               _buildMenuTile(
                 icon: Icons.description_outlined,
@@ -46,52 +63,25 @@ class ProfileScreen extends StatelessWidget {
               ),
 
               const SizedBox(height: 24),
-              _buildSectionTitle('Payments & Address'),
-              _buildMenuTile(
-                icon: Icons.payment,
-                title: 'Payment Methods',
-                subtitle: 'Cards, UPI, Wallet',
-                onTap: () {},
-              ),
-              _buildMenuTile(
-                icon: Icons.location_on_outlined,
-                title: 'Saved Addresses',
-                subtitle: 'Home, Work, Other',
-                onTap: () {},
-              ),
-
-              const SizedBox(height: 24),
-              _buildSectionTitle('App Settings'),
-              _buildSettingsTile(Icons.language, 'Language', 'English'),
-              _buildSettingsTile(Icons.notifications_none, 'Notifications', ''),
-              _buildSettingsTile(Icons.dark_mode_outlined, 'Dark Mode', 'Off'),
-              _buildSettingsTile(
-                Icons.perm_device_information,
-                'Permissions',
-                '',
-              ),
-
-              const SizedBox(height: 24),
               _buildSectionTitle('Support & Policies'),
               _buildMenuTile(
                 icon: Icons.headset_mic_outlined,
                 title: 'Help & Support',
-                onTap: () {},
+                subtitle: 'FAQs, Contact Us',
+                onTap: () => context.push('/app/help-support'),
               ),
               _buildMenuTile(
                 icon: Icons.policy_outlined,
                 title: 'Legal & Policies',
-                onTap: () {},
+                subtitle: 'Terms, Privacy Policy',
+                onTap: () => context.push('/app/legal-policies'),
               ),
               _buildMenuTile(
                 icon: Icons.info_outline,
                 title: 'About FIXXev',
                 subtitle: 'Version 1.0.0',
-                onTap: () {},
+                onTap: () => context.push('/app/about'),
               ),
-
-              const SizedBox(height: 24),
-              _buildReferEarn(),
 
               const SizedBox(height: 40),
               _buildLogoutButton(context, authProvider),
@@ -143,9 +133,9 @@ class ProfileScreen extends StatelessWidget {
               color: AppColors.primaryBlue.withOpacity(0.2),
               width: 2,
             ),
-            image: user?.photoURL != null
+            image: user?.photoURL != null && user!.photoURL!.isNotEmpty
                 ? DecorationImage(
-                    image: NetworkImage(user!.photoURL!),
+                    image: NetworkImage(UrlFixer.getImageUrl(user.photoURL)),
                     fit: BoxFit.cover,
                   )
                 : null,
@@ -246,68 +236,6 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMembershipCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primaryBlue,
-            AppColors.primaryBlue.withOpacity(0.8),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryBlue.withOpacity(0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'FIXXev Premium',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              SizedBox(height: 4),
-              Text(
-                '240 Points Available',
-                style: TextStyle(color: Colors.white70, fontSize: 12),
-              ),
-            ],
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text(
-              'View Benefits',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12, left: 4),
@@ -318,68 +246,6 @@ class ProfileScreen extends StatelessWidget {
           fontWeight: FontWeight.w900,
           color: Colors.grey[500],
           letterSpacing: 1,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildVehicleShortcuts(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: GestureDetector(
-            onTap: () => context.go('/app/vehicle'),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.grey[200]!),
-              ),
-              child: const Column(
-                children: [
-                  Icon(Icons.directions_car, color: AppColors.primaryBlue),
-                  SizedBox(height: 8),
-                  Text(
-                    'Manage Vehicle',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: _buildShortcutButton(Icons.add, 'Add Vehicle', () {})),
-      ],
-    );
-  }
-
-  Widget _buildShortcutButton(IconData icon, String label, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.grey[50],
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey[200]!),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: Colors.grey[700]),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
         ),
       ),
     );
@@ -426,69 +292,6 @@ class ProfileScreen extends StatelessWidget {
               )
             : null,
         trailing: const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
-      ),
-    );
-  }
-
-  Widget _buildSettingsTile(IconData icon, String title, String value) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 1),
-      color: Colors.white,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        leading: Icon(icon, color: Colors.grey[500], size: 22),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (value.isNotEmpty)
-              Text(
-                value,
-                style: const TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            if (value.isNotEmpty) const SizedBox(width: 4),
-            const Icon(Icons.chevron_right, color: Colors.grey, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildReferEarn() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.secondaryGreen.withOpacity(0.1), Colors.white],
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.secondaryGreen.withOpacity(0.3)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.card_giftcard, color: AppColors.secondaryGreen, size: 32),
-          const SizedBox(width: 16),
-          const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Refer & Earn',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: AppColors.secondaryGreen,
-                ),
-              ),
-              Text(
-                'Invite friends and earn points',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }

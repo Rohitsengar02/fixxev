@@ -1,46 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:franchise_app/core/app_colors.dart';
 import 'package:franchise_app/models/technician_model.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class TechnicianCard extends StatelessWidget {
   final Technician technician;
   final VoidCallback onTap;
-  final VoidCallback onCall;
-  final VoidCallback onChat;
 
   const TechnicianCard({
     super.key,
     required this.technician,
     required this.onTap,
-    required this.onCall,
-    required this.onChat,
   });
-
-  Color _getStatusColor(TechnicianStatus status) {
-    switch (status) {
-      case TechnicianStatus.active:
-        return const Color(0xFF3CD73E); // EV Green
-      case TechnicianStatus.offline:
-        return Colors.red;
-      case TechnicianStatus.onJob:
-        return const Color(0xFF2978FF); // Electric Blue
-      case TechnicianStatus.onLeave:
-        return Colors.orange;
-    }
-  }
-
-  String _getStatusText(TechnicianStatus status) {
-    switch (status) {
-      case TechnicianStatus.active:
-        return 'Active';
-      case TechnicianStatus.offline:
-        return 'Offline';
-      case TechnicianStatus.onJob:
-        return 'On Job';
-      case TechnicianStatus.onLeave:
-        return 'On Leave';
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,240 +18,91 @@ class TechnicianCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(0.04),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
           ],
         ),
-        child: Column(
+        child: Row(
           children: [
-            // Top Section
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: Colors.grey[200],
-                    child: Icon(Icons.person, color: Colors.grey[600]),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          technician.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0C1F33), // Dark Navy
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2978FF).withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            technician.title,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF2978FF),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _getStatusColor(
-                        technician.status,
-                      ).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: _getStatusColor(
-                          technician.status,
-                        ).withOpacity(0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.circle,
-                          size: 8,
-                          color: _getStatusColor(technician.status),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _getStatusText(technician.status),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: _getStatusColor(technician.status),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            CircleAvatar(
+              radius: 30,
+              backgroundColor: const Color(0xFFF1F5F9),
+              backgroundImage: technician.imageUrl.isNotEmpty
+                  ? NetworkImage(technician.imageUrl)
+                  : null,
+              child: technician.imageUrl.isEmpty
+                  ? Icon(Icons.person, color: Colors.grey[400], size: 30)
+                  : null,
             ),
-            const Divider(height: 1),
-            // Metrics
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildMetric('Today', '${technician.jobsToday}'),
-                  Container(width: 1, height: 20, color: Colors.grey[200]),
-                  _buildMetric('Active', '${technician.jobsInProgress}'),
-                  Container(width: 1, height: 20, color: Colors.grey[200]),
-                  _buildMetric('Done', '${technician.jobsCompleted}'),
-                  Container(width: 1, height: 20, color: Colors.grey[200]),
+                  Text(
+                    technician.name,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF1E293B),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
-                      Text(
-                        '${technician.rating}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0C1F33),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4F46E5).withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          technician.specialization,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF4F46E5),
+                          ),
                         ),
                       ),
-                      const Icon(Icons.star, size: 14, color: Colors.amber),
+                      const SizedBox(width: 8),
+                      Text(
+                        '|',
+                        style: TextStyle(color: Colors.grey[300], fontSize: 12),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '${technician.experience} Exp',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11,
+                          color: const Color(0xFF64748B),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ],
               ),
             ),
-            // Skills
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: SizedBox(
-                height: 24,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: technician.skills.length,
-                  separatorBuilder: (ctx, i) => const SizedBox(width: 6),
-                  itemBuilder: (context, index) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF5F7FA), // Soft Gray
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        technician.skills[index],
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey[700],
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Actions
-            Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(16),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: onCall,
-                      icon: const Icon(
-                        Icons.call_outlined,
-                        size: 18,
-                        color: Colors.black87,
-                      ),
-                      label: const Text(
-                        'Call',
-                        style: TextStyle(color: Colors.black87, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                  Container(width: 1, height: 24, color: Colors.grey[300]),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: onChat,
-                      icon: const Icon(
-                        Icons.chat_bubble_outline,
-                        size: 18,
-                        color: Colors.black87,
-                      ),
-                      label: const Text(
-                        'Chat',
-                        style: TextStyle(color: Colors.black87, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                  Container(width: 1, height: 24, color: Colors.grey[300]),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () {
-                        // Assign Job Logic
-                      },
-                      icon: const Icon(
-                        Icons.assignment_ind_outlined,
-                        size: 18,
-                        color: Color(0xFF2978FF),
-                      ),
-                      label: const Text(
-                        'Assign',
-                        style: TextStyle(
-                          color: Color(0xFF2978FF),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 16,
+              color: Color(0xFF94A3B8),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildMetric(String label, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-        ),
-        Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
-      ],
     );
   }
 }

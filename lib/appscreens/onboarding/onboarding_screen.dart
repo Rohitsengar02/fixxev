@@ -394,33 +394,23 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final isVideoPage = page.videoAsset != null;
     final isImagePage = page.imageAsset != null;
 
-    return Stack(
-      children: [
-        // 3D Model - Always in tree for memory caching
-        Offstage(
-          offstage: isVideoPage || isImagePage,
-          child: kIsWeb ? _buildWeb3DModel() : _buildMobileVehicle(),
-        ),
-
-        // Video Player
-        if (isVideoPage)
-          Center(
-            child:
-                _videoControllers.containsKey(_currentPage) &&
-                    _videoControllers[_currentPage]!.value.isInitialized
-                ? AspectRatio(
-                    aspectRatio:
-                        _videoControllers[_currentPage]!.value.aspectRatio,
-                    child: VideoPlayer(_videoControllers[_currentPage]!),
-                  )
-                : const CircularProgressIndicator(),
-          ),
-
-        // Image/GIF Player
-        if (isImagePage)
-          Center(child: Image.asset(page.imageAsset!, fit: BoxFit.contain)),
-      ],
-    );
+    if (isVideoPage) {
+      return Center(
+        child:
+            _videoControllers.containsKey(_currentPage) &&
+                _videoControllers[_currentPage]!.value.isInitialized
+            ? AspectRatio(
+                aspectRatio: _videoControllers[_currentPage]!.value.aspectRatio,
+                child: VideoPlayer(_videoControllers[_currentPage]!),
+              )
+            : const CircularProgressIndicator(),
+      );
+    } else if (isImagePage) {
+      return Center(child: Image.asset(page.imageAsset!, fit: BoxFit.contain));
+    } else {
+      // 3D Model
+      return kIsWeb ? _buildWeb3DModel() : _buildMobileVehicle();
+    }
   }
 
   // Web: Sketchfab 3D Model

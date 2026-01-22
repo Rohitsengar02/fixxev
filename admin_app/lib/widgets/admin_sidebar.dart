@@ -4,11 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 class AdminSidebar extends StatelessWidget {
   final String currentRoute;
   final Function(String) onNavigate;
+  final VoidCallback onLogout;
 
   const AdminSidebar({
     super.key,
     required this.currentRoute,
     required this.onNavigate,
+    required this.onLogout,
   });
 
   @override
@@ -43,11 +45,6 @@ class AdminSidebar extends StatelessWidget {
                     Icons.dashboard_rounded,
                   ),
                   _buildMenuItem('Users', '/users', Icons.people_rounded),
-                  _buildMenuItem(
-                    'System Users (RBAC)',
-                    '/system_users',
-                    Icons.admin_panel_settings_rounded,
-                  ),
 
                   _buildSectionHeader('Operations'),
                   _buildMenuItem(
@@ -56,9 +53,9 @@ class AdminSidebar extends StatelessWidget {
                     Icons.store_mall_directory_rounded,
                   ),
                   _buildMenuItem(
-                    'Technicians',
-                    '/technicians',
-                    Icons.engineering_rounded,
+                    'Service Requests',
+                    '/service_requests',
+                    Icons.app_registration_rounded,
                   ),
                   _buildMenuItem(
                     'Bookings & Jobs',
@@ -66,31 +63,9 @@ class AdminSidebar extends StatelessWidget {
                     Icons.calendar_today_rounded,
                   ),
                   _buildMenuItem(
-                    'Inventory & Parts',
-                    '/inventory',
-                    Icons.inventory_2_rounded,
-                  ),
-                  _buildMenuItem(
-                    'EV Database',
-                    '/ev_database',
-                    Icons.electric_car_rounded,
-                  ),
-
-                  _buildSectionHeader('Finance & Claims'),
-                  _buildMenuItem(
-                    'Finance & Payouts',
-                    '/finance',
-                    Icons.account_balance_wallet_rounded,
-                  ),
-                  _buildMenuItem(
-                    'Warranty & Claims',
-                    '/warranty',
-                    Icons.verified_user_rounded,
-                  ),
-                  _buildMenuItem(
-                    'Insurance Claims',
-                    '/insurance',
-                    Icons.health_and_safety_rounded,
+                    'Services',
+                    '/services',
+                    Icons.miscellaneous_services,
                   ),
 
                   _buildSectionHeader('Engagement'),
@@ -105,27 +80,14 @@ class AdminSidebar extends StatelessWidget {
                     Icons.local_offer_rounded,
                   ),
                   _buildMenuItem(
-                    'Content Manager',
-                    '/content',
-                    Icons.article_rounded,
+                    'Expert Tips',
+                    '/expert_tips',
+                    Icons.lightbulb_rounded,
                   ),
                   _buildMenuItem(
-                    'Ratings & Complaints',
-                    '/ratings',
-                    Icons.star_half_rounded,
-                  ),
-
-                  _buildSectionHeader('Analytics & Log'),
-                  _buildMenuItem(
-                    'Reports & Analytics',
+                    'Analytics',
                     '/reports',
                     Icons.analytics_rounded,
-                  ),
-                  _buildMenuItem('Geo / Regional', '/geo', Icons.map_rounded),
-                  _buildMenuItem(
-                    'Audit Logs',
-                    '/audit_logs',
-                    Icons.history_edu_rounded,
                   ),
 
                   _buildSectionHeader('System'),
@@ -133,6 +95,12 @@ class AdminSidebar extends StatelessWidget {
                     'Settings',
                     '/settings',
                     Icons.settings_rounded,
+                  ),
+                  _buildMenuItem(
+                    'Logout',
+                    'logout',
+                    Icons.logout_rounded,
+                    isLogout: true,
                   ),
                 ],
               ),
@@ -194,7 +162,12 @@ class AdminSidebar extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuItem(String title, String route, IconData icon) {
+  Widget _buildMenuItem(
+    String title,
+    String route,
+    IconData icon, {
+    bool isLogout = false,
+  }) {
     final isSelected =
         currentRoute == route || (route == '/dashboard' && currentRoute == '/');
 
@@ -203,9 +176,11 @@ class AdminSidebar extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => onNavigate(route),
+          onTap: isLogout ? onLogout : () => onNavigate(route),
           borderRadius: BorderRadius.circular(8),
-          hoverColor: const Color(0xFFF1F5F9),
+          hoverColor: isLogout
+              ? Colors.red.withOpacity(0.05)
+              : const Color(0xFFF1F5F9),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             decoration: BoxDecoration(
@@ -224,9 +199,11 @@ class AdminSidebar extends StatelessWidget {
                 Icon(
                   icon,
                   size: 20,
-                  color: isSelected
-                      ? const Color(0xFF4F46E5)
-                      : const Color(0xFF64748B),
+                  color: isLogout
+                      ? Colors.red.shade400
+                      : (isSelected
+                            ? const Color(0xFF4F46E5)
+                            : const Color(0xFF64748B)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -237,9 +214,11 @@ class AdminSidebar extends StatelessWidget {
                       fontWeight: isSelected
                           ? FontWeight.w600
                           : FontWeight.w500,
-                      color: isSelected
-                          ? const Color(0xFF4F46E5)
-                          : const Color(0xFF475569),
+                      color: isLogout
+                          ? Colors.red.shade400
+                          : (isSelected
+                                ? const Color(0xFF4F46E5)
+                                : const Color(0xFF475569)),
                     ),
                   ),
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'admin_sidebar.dart';
 
 class AdminLayout extends StatefulWidget {
@@ -31,6 +32,41 @@ class _AdminLayoutState extends State<AdminLayout> {
     Navigator.pushReplacementNamed(context, route);
   }
 
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          'Logout',
+          style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.bold),
+        ),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+      if (mounted) {
+        Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     // Check screen width
@@ -45,6 +81,7 @@ class _AdminLayoutState extends State<AdminLayout> {
               child: AdminSidebar(
                 currentRoute: widget.currentRoute,
                 onNavigate: _navigateTo,
+                onLogout: _handleLogout,
               ),
             )
           : null,
@@ -73,6 +110,7 @@ class _AdminLayoutState extends State<AdminLayout> {
             AdminSidebar(
               currentRoute: widget.currentRoute,
               onNavigate: _navigateTo,
+              onLogout: _handleLogout,
             ),
 
           // Main Content

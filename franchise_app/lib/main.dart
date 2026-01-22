@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+import 'package:franchise_app/core/global_navigation.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
@@ -23,6 +25,7 @@ void main() async {
 }
 
 final GoRouter _router = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/onboarding',
   routes: [
     GoRoute(

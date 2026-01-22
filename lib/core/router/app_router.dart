@@ -30,6 +30,14 @@ import '../../appscreens/profile/profile_screen.dart';
 import '../../appscreens/services/services_screen.dart';
 import '../../appscreens/profile/edit_profile_screen.dart';
 import '../../appscreens/profile/kyc_screen.dart';
+import '../../appscreens/centers/franchise_detail_screen.dart';
+import '../../appscreens/profile/help_support_screen.dart';
+import '../../appscreens/profile/legal_policies_screen.dart';
+import '../../appscreens/profile/about_fixxev_screen.dart';
+import '../../appscreens/profile/addresses_screen.dart';
+import '../../appscreens/notifications/notifications_screen.dart';
+import '../../appscreens/offers/offer_detail_screen.dart';
+import '../../appscreens/tips/tip_detail_screen.dart';
 
 class AppRouter {
   static final _apiService = ApiService();
@@ -134,8 +142,19 @@ class AppRouter {
         builder: (context, state) => const CentersScreen(),
       ),
       GoRoute(
+        path: '/app/centers/detail',
+        builder: (context, state) {
+          final franchise = state.extra as Map<String, dynamic>;
+          return FranchiseDetailScreen(franchise: franchise);
+        },
+      ),
+      GoRoute(
         path: '/app/bookings',
         builder: (context, state) => const BookingsScreen(),
+      ),
+      GoRoute(
+        path: '/app/notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/app/vehicle',
@@ -159,6 +178,36 @@ class AppRouter {
         builder: (context, state) {
           final category = state.uri.queryParameters['category'];
           return ServicesScreen(initialCategory: category);
+        },
+      ),
+      GoRoute(
+        path: '/app/addresses',
+        builder: (context, state) => const AddressesScreen(),
+      ),
+      GoRoute(
+        path: '/app/help-support',
+        builder: (context, state) => const HelpSupportScreen(),
+      ),
+      GoRoute(
+        path: '/app/legal-policies',
+        builder: (context, state) => const LegalPoliciesScreen(),
+      ),
+      GoRoute(
+        path: '/app/about',
+        builder: (context, state) => const AboutFixxevScreen(),
+      ),
+      GoRoute(
+        path: '/app/offer-detail',
+        builder: (context, state) {
+          final offer = state.extra as Map<String, dynamic>;
+          return OfferDetailScreen(offer: offer);
+        },
+      ),
+      GoRoute(
+        path: '/app/tip-detail',
+        builder: (context, state) {
+          final tip = state.extra as Map<String, dynamic>;
+          return TipDetailScreen(tip: tip);
         },
       ),
 

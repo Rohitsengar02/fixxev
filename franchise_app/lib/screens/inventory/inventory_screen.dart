@@ -79,9 +79,9 @@ class InventoryScreen extends StatelessWidget {
         children: [
           // Top Stats
           Container(
-            height: 125,
+            height: 185,
             color: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 20),
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),

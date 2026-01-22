@@ -23,11 +23,12 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
   late VideoPlayerController _videoController;
   bool _isLoading = false;
   final ApiService _apiService = ApiService();
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId:
-        '534805859879-sn7he06k10qo8gruq6ceeomgduie3jlr.apps.googleusercontent.com',
-    scopes: ['email', 'profile'],
-  );
+
+  // --- NEW GOOGLE CLOUD CONFIGURATION ---
+  // For Android, we don't need to specify clientId here.
+  // The plugin matches the app using SHA-1 and Package Name from Cloud Console.
+  // Note: if you need a server token, use 'serverClientId' with a WEB Client ID.
+  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
 
   @override
   void initState() {

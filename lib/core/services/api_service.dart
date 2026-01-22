@@ -3,16 +3,35 @@ import 'package:image_picker/image_picker.dart';
 import 'package:http_parser/http_parser.dart';
 
 class ApiService {
-  final Dio _dio = Dio(
-    BaseOptions(
-      baseUrl: const String.fromEnvironment(
-        'API_URL',
-        defaultValue: 'http://localhost:5001/api/',
-      ),
-      connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
-    ),
-  );
+  final Dio _dio =
+      Dio(
+          BaseOptions(
+            baseUrl: const String.fromEnvironment(
+              'API_URL',
+              defaultValue: 'https://fixxev-api.onrender.com/api/',
+            ),
+            connectTimeout: const Duration(seconds: 30),
+            receiveTimeout: const Duration(seconds: 30),
+          ),
+        )
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              print('--- NEW REQUEST ---');
+              print('URL: ${options.baseUrl}${options.path}');
+              print('Method: ${options.method}');
+              print('-------------------');
+              return handler.next(options);
+            },
+            onError: (DioException e, handler) {
+              print('--- REQUEST ERROR ---');
+              print('Error: ${e.message}');
+              print('URL: ${e.requestOptions.baseUrl}${e.requestOptions.path}');
+              print('---------------------');
+              return handler.next(e);
+            },
+          ),
+        );
 
   // --- Services ---
   Future<List<dynamic>> getServices() async {
@@ -131,6 +150,18 @@ class ApiService {
     }
   }
 
+  Future<void> updateFcmToken(String userId, String token) async {
+    try {
+      await _dio.post(
+        'users/fcm-token',
+        data: {'userId': userId, 'fcmToken': token},
+      );
+    } catch (e) {
+      // Fail silently or log
+      print('Failed to update FCM token: $e');
+    }
+  }
+
   // --- Vehicles ---
   Future<List<dynamic>> getVehicles(String userId) async {
     try {
@@ -207,6 +238,144 @@ class ApiService {
       return response.data['url'];
     } catch (e) {
       throw Exception('Failed to upload image: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> getUserDashboard(String uid) async {
+    try {
+      final response = await _dio.get('users/dashboard/$uid');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load dashboard: $e');
+    }
+  }
+
+  // --- Franchises ---
+  Future<List<dynamic>> getFranchises() async {
+    try {
+      final response = await _dio.get('franchises/all');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load franchises: $e');
+    }
+  }
+
+  // --- Addresses ---
+  Future<List<dynamic>> getAddresses(String uid) async {
+    try {
+      final response = await _dio.get(
+        'users/addresses',
+        queryParameters: {'uid': uid},
+      );
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load addresses: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> addAddress(
+    String uid,
+    Map<String, dynamic> addressData,
+  ) async {
+    try {
+      final data = {'uid': uid, ...addressData};
+      final response = await _dio.post('users/addresses', data: data);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to add address: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> updateAddress(
+    String uid,
+    String id,
+    Map<String, dynamic> addressData,
+  ) async {
+    try {
+      final data = {'uid': uid, ...addressData};
+      final response = await _dio.put('users/addresses/$id', data: data);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to update address: $e');
+    }
+  }
+
+  Future<void> deleteAddress(String uid, String id) async {
+    try {
+      await _dio.delete('users/addresses/$id', queryParameters: {'uid': uid});
+    } catch (e) {
+      throw Exception('Failed to delete address: $e');
+    }
+  }
+
+  // --- Bookings ---
+  Future<Map<String, dynamic>> createBooking(
+    Map<String, dynamic> bookingData,
+  ) async {
+    try {
+      final response = await _dio.post('bookings', data: bookingData);
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to create booking: $e');
+    }
+  }
+
+  Future<List<dynamic>> getUserBookings(String userId) async {
+    try {
+      final response = await _dio.get('bookings/user/$userId');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load user bookings: $e');
+    }
+  }
+
+  Future<Map<String, dynamic>> getAvailableSlots(
+    String franchiseId,
+    String date,
+  ) async {
+    try {
+      final response = await _dio.get('bookings/slots/$franchiseId/$date');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load slots: $e');
+    }
+  }
+
+  // --- Notifications ---
+  Future<Map<String, dynamic>> getNotifications(String type, String id) async {
+    try {
+      final response = await _dio.get('notifications/$type/$id');
+      return response.data;
+    } catch (e) {
+      throw Exception('Failed to load notifications: $e');
+    }
+  }
+
+  Future<void> markNotificationAsRead(String id) async {
+    try {
+      await _dio.put('notifications/$id/read');
+    } catch (e) {
+      throw Exception('Failed to mark notification as read: $e');
+    }
+  }
+
+  // --- Offers ---
+  Future<List<dynamic>> getOffers() async {
+    try {
+      final response = await _dio.get('offers/active');
+      return response.data;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  // --- Expert Tips ---
+  Future<List<dynamic>> getExpertTips() async {
+    try {
+      final response = await _dio.get('expert-tips/active');
+      return response.data;
+    } catch (e) {
+      return [];
     }
   }
 }

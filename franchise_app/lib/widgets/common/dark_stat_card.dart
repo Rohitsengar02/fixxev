@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:franchise_app/core/app_colors.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class DarkStatCard extends StatelessWidget {
   final String title;
   final String value;
   final String subtext;
   final IconData icon;
+  final List<Color>? gradientColors;
   final VoidCallback? onTap;
 
   const DarkStatCard({
@@ -14,6 +15,7 @@ class DarkStatCard extends StatelessWidget {
     required this.value,
     this.subtext = '',
     required this.icon,
+    this.gradientColors,
     this.onTap,
   });
 
@@ -22,70 +24,83 @@ class DarkStatCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.symmetric(
-          horizontal: 5,
-        ), // Slight margin for carousel effect if needed
-        padding: const EdgeInsets.all(12),
-        width: 120, // Give it a fixed width to ensure content fits horizontally
+        padding: const EdgeInsets.all(16),
+        width: 165,
+        height: 145, // Fixed height to prevent overflow
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2C2C2E), Color(0xFF000000)],
+          gradient: LinearGradient(
+            colors:
+                gradientColors ??
+                [const Color(0xFF2C2C2E), const Color(0xFF000000)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.3),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
+              color: (gradientColors?.last ?? Colors.black).withOpacity(0.2),
+              blurRadius: 15,
+              offset: const Offset(0, 8),
             ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center, // Center vertically
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(6),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.white.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: AppColors.primaryGreen, size: 18),
+                  child: Icon(icon, color: Colors.white, size: 22),
                 ),
                 if (subtext.isNotEmpty)
-                  Text(
-                    subtext,
-                    style: TextStyle(
-                      color: AppColors.primaryGreen,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      subtext,
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
               ],
             ),
-            const Spacer(),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: GoogleFonts.plusJakartaSans(
                     color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   title,
-                  style: TextStyle(
+                  style: GoogleFonts.plusJakartaSans(
                     color: Colors.white.withOpacity(0.7),
-                    fontSize: 11,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
